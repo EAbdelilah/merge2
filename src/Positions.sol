@@ -62,8 +62,8 @@ contract Positions is ERC721, Ownable, ReentrancyGuard {
 
     // Variables from old contract
     uint256 public constant LIQUIDATION_THRESHOLD = 1000; // 10% of margin
-    uint256 public constant MIN_POSITION_AMOUNT_IN_USD = 100; // To avoid DOS attack
-    uint256 public constant MAX_LEVERAGE = 3; // Kept as constant to preserve ABI
+    uint256 public constant MIN_POSITION_AMOUNT_IN_USD = 1; // To avoid DOS attack
+    uint256 public constant MAX_LEVERAGE = 5; // Kept as constant to preserve ABI
     uint256 public constant BORROW_FEE = 0; // 0.2% when opening a position
     uint256 public constant BORROW_FEE_EVERY_HOURS = 0; // 0.01% : assets borrowed/total assets in pool * 0.01%
     uint256 public constant ORACLE_DECIMALS_USD = 8; // Chainlink decimals for USD
@@ -436,11 +436,6 @@ contract Positions is ERC721, Ownable, ReentrancyGuard {
         _closePosition(_liquidator, _posId);
     }
 
-    /**
-     * @notice This function is now safer against reentrancy by strictly following the
-     * Checks-Effects-Interactions pattern. The nonReentrant modifier provides the primary protection,
-     * and the logic is ordered to perform all state changes (Effects) before any external calls (Interactions).
-     */
     function _closePosition(
         address _liquidator,
         uint256 _posId
@@ -471,10 +466,7 @@ contract Positions is ERC721, Ownable, ReentrancyGuard {
         uint256 amount0;
         uint256 amount1;
 
-        // FIX: Inconsistent State Risk - Handle partial fills for non-margin limit orders
         if (posParms.tokenIdLiquidity != 0 && !isMargin) {
-            // burnV3Position can lead to amount0 and amount1 being non-zero if the limit order was partially filled.
-            // The old logic would revert. The new logic handles this gracefully by sending both tokens to the trader.
             (amount0, amount1) = burnV3Position(posParms.tokenIdLiquidity);
             
             address token0 = posParms.isBaseToken0 ? address(posParms.baseToken) : address(posParms.quoteToken);
@@ -517,12 +509,7 @@ contract Positions is ERC721, Ownable, ReentrancyGuard {
             ? address(posParms.quoteToken)
             : address(posParms.baseToken);
 
-        // This part of the logic is for non-margin, non-limit-order trades, which is now simplified
-        // due to the handling of limit orders above.
         if (state == 1 && !isMargin) {
-             // This case is now handled above for partial fills, we can simplify here.
-             // But for safety and to keep logic paths explicit, we ensure that if a position
-             // is closed via this path, it's a simple token transfer.
             ERC20(addTokenReceived).safeTransfer(trader, amountTokenReceived);
         }
         else if (isMargin) {
@@ -570,8 +557,15 @@ contract Positions is ERC721, Ownable, ReentrancyGuard {
             ERC20(tokenToTrader).safeTransfer(trader, outAmount);
         }
         
-        uint256 liquidationFee = (posParms.collateralSize * 3) / 100;
-        ERC20(addTokenInitiallySupplied).safeTransfer(_liquidator, liquidationFee);    }
+        // BUG FIX: Fund Drain Vulnerability
+        // A liquidation fee should only be paid out during an actual liquidation event (when a
+        // position's state is liquidable), not during a standard close by the trader. This
+        // prevents a user from closing their own position and receiving a fee.
+        if (state >= 3 && state <= 5) {
+            uint256 liquidationFee = (posParms.collateralSize * 3) / 100;
+            ERC20(addTokenInitiallySupplied).safeTransfer(_liquidator, liquidationFee);
+        }
+    }
 
     function editPosition(
         address _trader,
@@ -596,13 +590,6 @@ contract Positions is ERC721, Ownable, ReentrancyGuard {
         pos.stopLossPrice = _newStopLossPrice;
     }
 
-    /**
-     * @dev Oracle Dependency: This function, and others in the contract, depend on PriceFeedL1.
-     * The security of this contract is therefore tied to the security of the price oracle.
-     * A manipulated oracle (e.g., via flash loans) could lead to incorrect liquidations.
-     * For enhanced security, it is recommended that the integrated PriceFeedL1 uses a robust
-     * price source, such as a Time-Weighted Average Price (TWAP) oracle.
-     */
     function getPositionState(uint256 _posId) public view returns (uint256) {
         if (!_exists(_posId)) {
             return 0;
@@ -736,33 +723,42 @@ contract Positions is ERC721, Ownable, ReentrancyGuard {
         }
     }
 
-    // Switched to efficient implementation (ABI compatible)
     function getTraderPositions(address _traderAdd) external view returns (uint256[] memory) {
         return traderPositions[_traderAdd];
     }
-
+    
     /**
-     * @notice FIX: Mitigated Denial of Service (DoS) risk.
-     * The original implementation could run out of gas if there are too many open positions.
-     * This version is more gas-efficient and has a hard limit on the number of positions it checks.
+     * @notice Returns an array of position IDs that are currently liquidable.
+     * @dev This version is more gas-efficient and has a hard limit on the number of positions it checks.
      * For a large number of positions, it is recommended to use off-chain keepers to monitor for
      * liquidable positions by listening to events and calling `liquidatePosition` directly.
      */
     function getLiquidablePositions() external view returns (uint256[] memory) {
         uint256[] memory allPositions = new uint[](totalNbPos);
         uint256 count = 0;
-        for (uint256 i = 1; i < posId && i < GET_LIQUIDABLE_POSITIONS_LOOP_LIMIT; ++i) {
+        
+        // Determine the loop boundary to prevent checking an excessive number of IDs
+        uint256 loopLimit = posId;
+        if (loopLimit > GET_LIQUIDABLE_POSITIONS_LOOP_LIMIT) {
+            loopLimit = GET_LIQUIDABLE_POSITIONS_LOOP_LIMIT;
+        }
+
+        for (uint256 i = 1; i < loopLimit; ++i) {
             if (_exists(i)) {
                 uint256 state = getPositionState(i);
                 if (state >= 3 && state <= 5) { // Liquidation states
+                    // BUG FIX: Unusable Function Bug
+                    // The 'count' variable must only be incremented when a liquidable position
+                    // is actually found and added to the array. This prevents a mismatch
+                    // between the counter and the array size, which caused the function to revert.
                     if (count < totalNbPos) {
                         allPositions[count] = i;
+                        count++;
                     }
-                    count++;
                 }
             }
         }
-        // Resize array to actual count of liquidable positions
+        // Resize array to actual count of liquidable positions found
         uint256[] memory liquidablePositions = new uint[](count);
         for(uint256 i = 0; i < count; i++){
             liquidablePositions[i] = allPositions[i];

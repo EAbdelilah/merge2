@@ -55,7 +55,7 @@ contract Market is IMarket, Ownable, Pausable, ReentrancyGuard {
         uint128 _amount,
         uint160 _limitPrice,
         uint256 _stopLossPrice
-    ) external whenNotPaused {
+    ) external whenNotPaused override { // Added the override keyword
         uint256 posId = positions.openPosition(
             msg.sender,
             _token0,
@@ -181,14 +181,5 @@ contract Market is IMarket, Ownable, Pausable, ReentrancyGuard {
         _unpause();
     }
 
-    function openPosition(
-        address _token0,
-        address _token1,
-        int24 _fee,
-        bool _isShort,
-        uint8 _leverage,
-        uint128 _amount,
-        uint160 _limitPrice,
-        uint256 _stopLossPrice
-    ) external override {}
+    // Removed the incorrect and redundant openPosition function
 }

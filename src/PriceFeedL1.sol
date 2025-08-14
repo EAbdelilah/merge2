@@ -166,9 +166,18 @@ contract PriceFeedL1 is Ownable {
         // Check for price deviation only if more than one oracle provided a valid price
         if (validPricesCount > 1) {
             for (uint256 i = 0; i < validPricesCount; i++) {
-                uint256 deviation = validPrices[i] > int256(averagePrice)
-                    ? (uint256(validPrices[i]) - averagePrice) * 10000 / averagePrice
-                    : (averagePrice - uint256(validPrices[i])) * 10000 / averagePrice;
+                // BUG FIX: The original code performed an unsafe cast of `averagePrice` to `int256`,
+                // which could overflow and cause the comparison to fail, leading to a revert.
+                // This fix performs all comparisons and calculations using `uint256` to prevent this.
+                uint256 currentPrice = uint256(validPrices[i]);
+                uint256 deviation;
+
+                if (currentPrice > averagePrice) {
+                    deviation = ((currentPrice - averagePrice) * 10000) / averagePrice;
+                } else {
+                    deviation = ((averagePrice - currentPrice) * 10000) / averagePrice;
+                }
+                
                 if (deviation > PRICE_DEVIATION_THRESHOLD) {
                     revert PriceFeedL1__PRICE_FEEDS_MISMATCH(_tokenForError);
                 }

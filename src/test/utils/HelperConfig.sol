@@ -61,14 +61,14 @@ contract HelperConfig {
     {
         polygonNetworkConfig = NetworkConfig({
             oracle: address(0), // Mock
-            priceFeedETHUSD: 0xAB594600376Ec9fD91F8e885dADF0CE036862dE0, // MATIC/USD
-            priceFeedBTCETH: 0x6135b13325bfC4B00278B4abC5e20bbce2D6580e, // BTC/ETH on Polygon
-            priceFeedUSDCETH: 0x0BdA00F417509e267aaDf37f1D500059672a7C8f, // USDC/ETH (fixed checksum)
-            priceFeedDAIETH: address(0),
+            priceFeedETHUSD: 0xF9680D99D6C9589e2a93a78A04A279e509205945, // ETH/USD
+            priceFeedBTCETH: 0xc907E116054Ad103354f2D350FD2514433D57F6f, // BTC/ETH
+            priceFeedUSDCETH: 0xfE4A8cc5b5B2366C1B58Bea3858e81843581b2F7, // USDC/ETH
+            priceFeedDAIETH: 0x4746DeC9e833A82EC7C2C1356372CcF2cfcD2F3D, // DAI/ETH
             nonfungiblePositionManager: 0xC36442b4a4522E871399CD717aBDD847Ab11FE88,
             swapRouter: 0xE592427A0AEce92De3Edee1F18E0157C05861564,
             liquidityPoolFactoryUniswapV3: 0x1F98431c8aD98523631AE4a59f267346ea31F984,
-            liquidationReward: 10,
+            liquidationReward: 3,
             addWBTC: 0x1BFD67037B42Cf73acF2047067bd4F2C47D9BfD6,
             addWETH: 0x7ceB23fD6bC0adD59E62ac25578270cFf1b9f619,
             addUSDC: 0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174,
@@ -76,3 +76,4 @@ contract HelperConfig {
         });
     }
 }
+
