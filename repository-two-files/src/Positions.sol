@@ -393,14 +393,15 @@ contract Positions is ERC721, Ownable, ReentrancyGuard {
         }
 
         // check amount
-        if (
-            (_amount * PriceFeedL1(priceFeed).getTokenLatestPriceInUSD(_token0)) /
-                (10 ** (ORACLE_DECIMALS_USD + ERC20(_token0).decimals())) <
-            MIN_POSITION_AMOUNT_IN_USD
-        ) {
+        uint256 amountInUSDTimesDecimals = _amount *
+            PriceFeedL1(priceFeed).getTokenLatestPriceInUSD(_token0);
+        uint256 minAmountInUSDTimesDecimals = MIN_POSITION_AMOUNT_IN_USD *
+            (10**(ORACLE_DECIMALS_USD + ERC20(_token0).decimals()));
+
+        if (amountInUSDTimesDecimals < minAmountInUSDTimesDecimals) {
             revert Positions__AMOUNT_TO_SMALL(
-                (_amount * PriceFeedL1(priceFeed).getTokenLatestPriceInUSD(_token0)) /
-                    (10 ** (ORACLE_DECIMALS_USD + ERC20(_token0).decimals()))
+                amountInUSDTimesDecimals /
+                    (10**(ORACLE_DECIMALS_USD + ERC20(_token0).decimals()))
             );
         }
 

@@ -4,6 +4,7 @@ import React from "react";
 import { useAccount, usePrepareContractWrite, useContractRead, useNetwork, useContractWrite } from "wagmi";
 import marketAbiData from "../abi/market.abi.json";
 import positionsAbiData from "../abi/positions.abi.json";
+import { parseUnits } from "viem";
 
 import ERC20AbiData from "@/abi/ERC20.abi.json";
 import { useEffect, useState } from "react";
@@ -30,10 +31,10 @@ function OpenPostionForm() {
 	const [addSend, setAddSend] = useState("");
 	const [addTokenToTrade, setAddTokenToTrade] = useState("");
 	const [isShort, setIsShort] = useState<boolean>(false);
-	const [amount, setAmount] = useState(0);
+	const [amount, setAmount] = useState<bigint | undefined>();
 	const [leverage, setleverage] = useState(1);
-	const [limitPrice, setLimitPrice] = useState(0);
-	const [stopPrice, setStopPrice] = useState(0);
+	const [limitPrice, setLimitPrice] = useState<bigint | undefined>();
+	const [stopPrice, setStopPrice] = useState<bigint | undefined>();
 
 	const [decTokenSend, setDecTokenSend] = useState(0);
 	const [decTokenTrade, setDecTokenTrade] = useState(0);
@@ -47,28 +48,27 @@ function OpenPostionForm() {
 		address: addSend as addressT,
 		abi: ERC20AbiData.ERC20ABI,
 		functionName: "approve",
-		args: [positionsAddress, amount],
+		args: [positionsAddress, amount || 0n],
+		enabled: !!addSend && !!positionsAddress && !!amount,
 	});
-	//! TODO: change to market contract
-	// let { config: openPosConf } = usePrepareContractWrite({
-	// 	address: positionsAddress, // This will now use the dynamic positionsAddress
-	// 	abi: positionsAbiData.positionsABI,
-	// 	functionName: "openPosition",
-	// 	args: [address, addSend, addTokenToTrade, fee, isShort, leverage, amount, limitPrice, stopPrice],
-	// });
 
 	let { config: openPosConf } = usePrepareContractWrite({
 		address: marketAddress,
 		abi: marketAbiData.marketABI,
 		functionName: "openPosition",
-		args: [addSend, addTokenToTrade, fee, isShort, leverage, amount, limitPrice, stopPrice],
+		args: [
+			addSend,
+			addTokenToTrade,
+			fee,
+			isShort,
+			leverage,
+			amount || 0n,
+			limitPrice || 0n,
+			stopPrice || 0n,
+		],
+		enabled: !!addSend && !!addTokenToTrade && !!amount,
 	});
 
-	// const { config: pauseConf } = usePrepareContractWrite({
-	// 	address: networkConfig[activeChainId]["addressMarket"] as addressT, // Updated here as well
-	// 	abi: marketAbiData.marketABI,
-	// 	functionName: "pause",
-	// });
 	const handleChange = (e: { target: { value: React.SetStateAction<string> } }) => {
 		setSelectedValue(e.target.value);
 		setIsShort(e.target.value === "short");
@@ -86,12 +86,14 @@ function OpenPostionForm() {
 		abi: ERC20AbiData.ERC20ABI,
 		functionName: "decimals",
 		args: [],
+		enabled: !!addSend,
 	});
 	const { data: decTokenTradeTemp } = useContractRead({
 		address: addTokenToTrade as addressT,
 		abi: ERC20AbiData.ERC20ABI,
 		functionName: "decimals",
 		args: [],
+		enabled: !!addTokenToTrade,
 	});
 
 	const { data: nameTokenSendTemp } = useContractRead({
@@ -99,24 +101,44 @@ function OpenPostionForm() {
 		abi: ERC20AbiData.ERC20ABI,
 		functionName: "symbol",
 		args: [],
+		enabled: !!addSend,
 	});
 	const { data: nameTokenTradeTemp } = useContractRead({
 		address: addTokenToTrade as addressT,
 		abi: ERC20AbiData.ERC20ABI,
 		functionName: "symbol",
 		args: [],
+		enabled: !!addTokenToTrade,
 	});
 
 	const handleSliderChange = (e: any) => {
 		setleverage(Number(e.target.value));
 	};
 
-	useEffect(() => {
-		setDecTokenSend(decTokenSendTemp as number);
-		setDecTokenTrade(decTokenTradeTemp as number);
+	const handleNumericInputChange = (
+		value: string,
+		decimals: number,
+		setter: React.Dispatch<React.SetStateAction<bigint | undefined>>
+	) => {
+		if (value === "" || isNaN(Number(value))) {
+			setter(undefined);
+			return;
+		}
+		try {
+			const parsedValue = parseUnits(value, decimals);
+			setter(parsedValue);
+		} catch (error) {
+			console.error("Failed to parse input:", error);
+			setter(undefined);
+		}
+	};
 
-		setNameTokenSend(nameTokenSendTemp as string);
-		setNameTokenTrade(nameTokenTradeTemp as string);
+	useEffect(() => {
+		setDecTokenSend((decTokenSendTemp as number) || 0);
+		setDecTokenTrade((decTokenTradeTemp as number) || 0);
+
+		setNameTokenSend((nameTokenSendTemp as string) || "");
+		setNameTokenTrade((nameTokenTradeTemp as string) || "");
 
 		console.log("address : ", address);
 		console.log("addSend : ", addSend);
@@ -124,9 +146,9 @@ function OpenPostionForm() {
 		console.log("fee : ", fee);
 		console.log("isShort : ", isShort);
 		console.log("leverage : ", leverage);
-		console.log("amount : ", amount);
-		console.log("limitPrice : ", limitPrice);
-		console.log("stopPrice : ", stopPrice);
+		console.log("amount : ", amount?.toString());
+		console.log("limitPrice : ", limitPrice?.toString());
+		console.log("stopPrice : ", stopPrice?.toString());
 	}, [
 		decTokenSendTemp,
 		decTokenTradeTemp,
@@ -217,11 +239,11 @@ function OpenPostionForm() {
 							</label>
 							<input
 								id="amount-to-trade"
-								type="number"
-								min={0}
+								type="text"
 								className="w-full glass-input glass-input-large"
-								inputMode="numeric"
-								onChange={(e) => setAmount(e.target.valueAsNumber * 10 ** decTokenSend)}
+								inputMode="decimal"
+								onChange={(e) => handleNumericInputChange(e.target.value, decTokenSend, setAmount)}
+								placeholder="0.0"
 							/>
 						</div>
 						<div className="grid grid-cols-[0.5fr,1fr] items-center gap-2">
@@ -230,24 +252,24 @@ function OpenPostionForm() {
 							</label>
 							<input
 								id="limite-price"
-								type="number"
-								min={0}
+								type="text"
 								className="w-full glass-input glass-input-small"
-								inputMode="numeric"
-								onChange={(e) => setLimitPrice(e.target.valueAsNumber * 10 ** decTokenTrade)}
+								inputMode="decimal"
+								onChange={(e) => handleNumericInputChange(e.target.value, decTokenTrade, setLimitPrice)}
+								placeholder="0.0"
 							/>
 						</div>
 						<div className="grid grid-cols-[0.5fr,1fr] items-center gap-2">
 							<label className="text-sm text-neutral-300" htmlFor="token-to-send">
-								Stop loss in {nameTokenTrade ? Number(nameTokenTrade) : "-"}
+								Stop loss in {nameTokenTrade ? nameTokenTrade : "-"}
 							</label>
 							<input
 								id="stop-loss"
-								type="number"
-								min={0}
+								type="text"
 								className="w-full glass-input glass-input-small"
-								inputMode="numeric"
-								onChange={(e) => setStopPrice(e.target.valueAsNumber * 10 ** decTokenTrade)}
+								inputMode="decimal"
+								onChange={(e) => handleNumericInputChange(e.target.value, decTokenTrade, setStopPrice)}
+								placeholder="0.0"
 							/>
 						</div>
 						<div className="grid grid-cols-[0.25fr,1fr] items-center gap-4">
@@ -277,6 +299,7 @@ function OpenPostionForm() {
 							onClick={() => {
 								approve?.();
 							}}
+							disabled={!approve}
 						>
 							Approve
 						</Button>
@@ -287,6 +310,7 @@ function OpenPostionForm() {
 							onClick={() => {
 								openPosition?.();
 							}}
+							disabled={!openPosition}
 						>
 							Open position
 						</Button>

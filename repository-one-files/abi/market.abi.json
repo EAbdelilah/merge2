@@ -26,6 +26,19 @@
 			"stateMutability": "nonpayable",
 			"type": "constructor"
 		},
+        { "inputs": [ { "internalType": "uint256", "name": "_posId", "type": "uint256" } ], "name": "Positions__POSITION_NOT_OPEN", "type": "error" },
+        { "inputs": [ { "internalType": "uint256", "name": "_posId", "type": "uint256" } ], "name": "Positions__POSITION_NOT_LIQUIDABLE_YET", "type": "error" },
+        { "inputs": [ { "internalType": "address", "name": "_trader", "type": "address" }, { "internalType": "uint256", "name": "_posId", "type": "uint256" } ], "name": "Positions__POSITION_NOT_OWNED", "type": "error" },
+        { "inputs": [ { "internalType": "address", "name": "_v3Pool", "type": "address" } ], "name": "Positions__POOL_NOT_OFFICIAL", "type": "error" },
+        { "inputs": [ { "internalType": "address", "name": "_token", "type": "address" } ], "name": "Positions__TOKEN_NOT_SUPPORTED", "type": "error" },
+        { "inputs": [ { "internalType": "address", "name": "_token", "type": "address" } ], "name": "Positions__TOKEN_NOT_SUPPORTED_ON_MARGIN", "type": "error" },
+        { "inputs": [ { "internalType": "address", "name": "_token0", "type": "address" }, { "internalType": "address", "name": "_token1", "type": "address" } ], "name": "Positions__NO_PRICE_FEED", "type": "error" },
+        { "inputs": [ { "internalType": "uint8", "name": "_leverage", "type": "uint8" } ], "name": "Positions__LEVERAGE_NOT_IN_RANGE", "type": "error" },
+        { "inputs": [ { "internalType": "uint256", "name": "_amount", "type": "uint256" } ], "name": "Positions__AMOUNT_TO_SMALL", "type": "error" },
+        { "inputs": [ { "internalType": "uint256", "name": "_limitPrice", "type": "uint256" } ], "name": "Positions__LIMIT_ORDER_PRICE_NOT_CONCISTENT", "type": "error" },
+        { "inputs": [ { "internalType": "uint256", "name": "_stopLossPrice", "type": "uint256" } ], "name": "Positions__STOP_LOSS_ORDER_PRICE_NOT_CONCISTENT", "type": "error" },
+        { "inputs": [ { "internalType": "uint256", "name": "_posId", "type": "uint256" } ], "name": "Positions__NOT_LIQUIDABLE", "type": "error" },
+        { "inputs": [ { "internalType": "address", "name": "tokenBorrowed", "type": "address" }, { "internalType": "address", "name": "tokenReceived", "type": "address" }, { "internalType": "uint256", "name": "state", "type": "uint256" } ], "name": "Positions__TOKEN_RECEIVED_NOT_CONCISTENT", "type": "error" },
 		{
 			"anonymous": false,
 			"inputs": [
@@ -493,54 +506,6 @@
 				}
 			],
 			"name": "liquidatePositions",
-			"outputs": [],
-			"stateMutability": "nonpayable",
-			"type": "function"
-		},
-		{
-			"inputs": [
-				{
-					"internalType": "address",
-					"name": "_token0",
-					"type": "address"
-				},
-				{
-					"internalType": "address",
-					"name": "_token1",
-					"type": "address"
-				},
-				{
-					"internalType": "int24",
-					"name": "_fee",
-					"type": "int24"
-				},
-				{
-					"internalType": "bool",
-					"name": "_isShort",
-					"type": "bool"
-				},
-				{
-					"internalType": "uint8",
-					"name": "_leverage",
-					"type": "uint8"
-				},
-				{
-					"internalType": "uint128",
-					"name": "_amount",
-					"type": "uint128"
-				},
-				{
-					"internalType": "uint160",
-					"name": "_limitPrice",
-					"type": "uint160"
-				},
-				{
-					"internalType": "uint256",
-					"name": "_stopLossPrice",
-					"type": "uint256"
-				}
-			],
-			"name": "openPosition",
 			"outputs": [],
 			"stateMutability": "nonpayable",
 			"type": "function"
